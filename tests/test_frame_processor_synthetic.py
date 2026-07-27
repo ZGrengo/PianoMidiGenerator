@@ -71,6 +71,81 @@ def test_calibration_json_roundtrip(tmp_path):
     assert loaded.is_complete()
 
 
+def test_column_occupancy_detects_thin_bar():
+    """A narrow bar should activate its key even if it covers little of the white key width."""
+    import cv2
+
+    width, height = 400, 80
+    frame = np.zeros((height, width, 3), dtype=np.uint8)
+    frame[:] = (20, 20, 20)
+    # Thin green bar (~8px) inside a much wider white-key span
+    frame[38:45, 200:208] = (40, 220, 40)
+
+    patch_hsv = cv2.cvtColor(frame[38:45, 200:208], cv2.COLOR_BGR2HSV).mean(axis=(0, 1))
+    target = tuple(int(x) for x in patch_hsv)
+
+    cal = Calibration(
+        detection_y=42,
+        keyboard_x_start=0,
+        keyboard_x_end=400,
+        lowest_midi_note=60,
+        key_count=12,
+        left_hand_hsv=(0, 0, 0),
+        right_hand_hsv=target,
+        hue_tolerance=15,
+        saturation_tolerance=80,
+        value_tolerance=80,
+        stripe_thickness=7,
+    )
+    # Dummy left colour far from green
+    cal.left_hand_hsv = (0, 200, 200)
+
+    layout = KeyboardLayout(0, 400, 60, 12)
+    processor = FrameProcessor(cal, layout, ProcessingConfig(min_occupancy=0.35))
+    result = processor.process_frame(frame)
+    assert result.right_mask_pixels > 0
+    assert len(result.right_active) >= 1
+
+
+def test_single_bar_does_not_trigger_white_and_black():
+    """One bar near a black/white boundary must map to a single MIDI note."""
+    import cv2
+
+    width, height = 700, 80
+    frame = np.zeros((height, width, 3), dtype=np.uint8)
+    frame[:] = (20, 20, 20)
+
+    layout = KeyboardLayout(0, 700, 60, 12)
+    # Place a thin bar on C#4 (61) centre — previously also lit C4/D4
+    csharp = layout.key_for_midi(61)
+    assert csharp is not None
+    x0 = int(csharp.center_x) - 3
+    x1 = int(csharp.center_x) + 4
+    frame[50:58, x0:x1] = (40, 220, 40)
+
+    hsv = tuple(
+        int(v)
+        for v in cv2.cvtColor(frame[50:58, x0:x1], cv2.COLOR_BGR2HSV).mean(axis=(0, 1))
+    )
+    cal = Calibration(
+        detection_y=58,
+        keyboard_x_start=0,
+        keyboard_x_end=700,
+        lowest_midi_note=60,
+        key_count=12,
+        left_hand_hsv=(0, 200, 200),
+        right_hand_hsv=hsv,
+        hue_tolerance=15,
+        saturation_tolerance=80,
+        value_tolerance=80,
+        stripe_thickness=7,
+    )
+    processor = FrameProcessor(cal, layout, ProcessingConfig(min_occupancy=0.25))
+    result = processor.process_frame(frame)
+    assert len(result.right_active) == 1
+    assert 61 in result.right_active
+
+
 def test_state_machine_on_synthetic_sequence():
     cfg = ProcessingConfig(
         min_active_frames=2,
@@ -78,7 +153,6 @@ def test_state_machine_on_synthetic_sequence():
         min_note_duration_seconds=0.0,
     )
     m = NoteStateMachine(cfg, fps=10.0)
-    # Activate left note 60 for several frames
     for i in range(5):
         m.update(i, {60}, set(), {60: 0.8}, {})
     for i in range(5, 8):

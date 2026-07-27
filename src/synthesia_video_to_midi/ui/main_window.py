@@ -324,6 +324,51 @@ class MainWindow(QMainWindow):
             f"Frame test — left active: {sorted(result.left_active)}; "
             f"right active: {sorted(result.right_active)}"
         )
+        self._log(
+            f"  mask pixels L={result.left_mask_pixels} R={result.right_mask_pixels} | "
+            f"max occupancy L={result.left_max_occupancy:.2f} "
+            f"R={result.right_max_occupancy:.2f} | "
+            f"threshold={config.min_occupancy:.2f}"
+        )
+        if self._calibration.left_hand_hsv and self._calibration.right_hand_hsv:
+            self._log(
+                f"  colours HSV L={self._calibration.left_hand_hsv} "
+                f"R={self._calibration.right_hand_hsv} | "
+                f"tol H/S/V="
+                f"{self._calibration.hue_tolerance}/"
+                f"{self._calibration.saturation_tolerance}/"
+                f"{self._calibration.value_tolerance}"
+            )
+        if not result.left_active and not result.right_active:
+            if result.left_mask_pixels == 0 and result.right_mask_pixels == 0:
+                self._log(
+                    "  Hint: no neon colour in the stripe ABOVE the yellow line. "
+                    "Move the line a few pixels UP onto the bars (not onto the keys), "
+                    "re-pick L/R colours by clicking the bars on that line, "
+                    "raise Value± / Hue± first — avoid maxing Saturation± "
+                    "(that matches pale key glows)."
+                )
+            else:
+                self._log(
+                    "  Hint: colour matched but occupancy stayed below threshold. "
+                    "Lower Min occupancy (try 0.15) or check keyboard left/right bounds."
+                )
+        elif result.left_active and not result.right_active and result.right_mask_pixels == 0:
+            self._log(
+                "  Hint: right-hand colour never matched. Re-pick Right colour on a "
+                "green bar that crosses the yellow line."
+            )
+        if (
+            result.left_mask_pixels > 0
+            and result.right_mask_pixels > 0
+            and result.left_mask_pixels * 4 < result.right_mask_pixels
+        ):
+            self._log(
+                "  Hint: left-hand mask is much weaker than right. Re-pick the blue "
+                "colour on the bar body (avoid the white impact flash), keep the "
+                "yellow line on the coloured bar (not the bloom), and use "
+                "Min active/inactive frames = 1 for repeated staccato notes."
+            )
 
     # --- Analysis ---
 

@@ -113,12 +113,12 @@ class CalibrationPanel(QWidget):
         tol_box = QGroupBox("HSV tolerance")
         tol_form = QFormLayout(tol_box)
 
-        self.hue_slider = self._make_slider(0, 40, 10)
-        self.sat_slider = self._make_slider(0, 128, 60)
-        self.val_slider = self._make_slider(0, 128, 60)
+        self.hue_slider = self._make_slider(0, 40, 12)
+        self.sat_slider = self._make_slider(0, 128, 70)
+        self.val_slider = self._make_slider(0, 128, 80)
         self.stripe_spin = QSpinBox()
-        self.stripe_spin.setRange(3, 7)
-        self.stripe_spin.setValue(5)
+        self.stripe_spin.setRange(2, 7)
+        self.stripe_spin.setValue(3)
         self.stripe_spin.valueChanged.connect(self._emit_changed)
 
         self.left_swatch = QLabel("  ")
@@ -149,21 +149,34 @@ class CalibrationPanel(QWidget):
         self.occupancy_spin = QDoubleSpinBox()
         self.occupancy_spin.setRange(0.05, 1.0)
         self.occupancy_spin.setSingleStep(0.05)
-        self.occupancy_spin.setValue(0.25)
+        self.occupancy_spin.setValue(0.20)
 
         self.min_duration_spin = QDoubleSpinBox()
         self.min_duration_spin.setRange(0.0, 1.0)
         self.min_duration_spin.setSingleStep(0.01)
-        self.min_duration_spin.setValue(0.05)
+        self.min_duration_spin.setValue(0.03)
         self.min_duration_spin.setSuffix(" s")
 
         self.min_active_spin = QSpinBox()
         self.min_active_spin.setRange(1, 10)
-        self.min_active_spin.setValue(2)
+        self.min_active_spin.setValue(1)
 
         self.min_inactive_spin = QSpinBox()
         self.min_inactive_spin.setRange(1, 10)
         self.min_inactive_spin.setValue(2)
+        self.min_inactive_spin.setToolTip(
+            "Legacy debounce. Note detection now tracks each falling bar as a "
+            "separate blob, so repeats split from geometry—not from this value."
+        )
+
+        self.gap_split_spin = QDoubleSpinBox()
+        self.gap_split_spin.setRange(0.05, 0.95)
+        self.gap_split_spin.setSingleStep(0.05)
+        self.gap_split_spin.setValue(0.62)
+        self.gap_split_spin.setToolTip(
+            "Separates repeated bars joined by bloom. Lower values make more "
+            "cuts; higher values require a clearer dark gap."
+        )
 
         self.stride_combo = QComboBox()
         self.stride_combo.addItem("All frames", 1)
@@ -174,6 +187,7 @@ class CalibrationPanel(QWidget):
         det_form.addRow("Min note duration", self.min_duration_spin)
         det_form.addRow("Min active frames", self.min_active_spin)
         det_form.addRow("Min inactive frames", self.min_inactive_spin)
+        det_form.addRow("Gap split sensitivity", self.gap_split_spin)
         det_form.addRow("Frame sampling", self.stride_combo)
         root.addWidget(det_box)
 
@@ -272,6 +286,7 @@ class CalibrationPanel(QWidget):
             min_note_duration_seconds=self.min_duration_spin.value(),
             min_active_frames=self.min_active_spin.value(),
             min_inactive_frames=self.min_inactive_spin.value(),
+            gap_split_sensitivity=self.gap_split_spin.value(),
             frame_stride=int(self.stride_combo.currentData()),
         )
 

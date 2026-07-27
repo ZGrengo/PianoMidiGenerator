@@ -160,10 +160,10 @@ class VideoPreview(QLabel):
         cal = self._calibration
         h, w = frame.shape[:2]
 
-        # Detection line
+        # Detection line — stripe is the band ABOVE the yellow line
         if cal.detection_y is not None:
             y = int(cal.detection_y)
-            thickness = max(3, min(7, cal.stripe_thickness))
+            thickness = max(2, min(7, cal.stripe_thickness))
             cv2.line(frame, (0, y), (w, y), (0, 255, 255), 1)
             cv2.rectangle(
                 frame,
@@ -203,6 +203,16 @@ class VideoPreview(QLabel):
             bgr = self._hsv_to_bgr(cal.right_hand_hsv)
             cv2.rectangle(frame, (60, 10), (100, 40), bgr, -1)
             cv2.putText(frame, "R", (68, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+
+        # Raw mask hits along the detection stripe (debug aid for colour matching)
+        if self._detection is not None and cal.detection_y is not None:
+            y = int(cal.detection_y)
+            if self._detection.left_hit_columns:
+                for x in self._detection.left_hit_columns:
+                    cv2.circle(frame, (int(x), y - 3), 2, (255, 120, 0), -1)
+            if self._detection.right_hit_columns:
+                for x in self._detection.right_hit_columns:
+                    cv2.circle(frame, (int(x), y + 3), 2, (0, 200, 0), -1)
 
         # Active notes on current frame
         if self._detection is not None and self._layout is not None and cal.detection_y is not None:

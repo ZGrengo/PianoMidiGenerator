@@ -1,0 +1,23 @@
+{
+  "detection_y": 639,
+  "keyboard_x_start": 2,
+  "keyboard_x_end": 1277,
+  "lowest_midi_note": 21,
+  "key_count": 88,
+  "left_hand_hsv": [
+    105,
+    78,
+    217
+  ],
+  "right_hand_hsv": [
+    47,
+    135,
+    226
+  ],
+  "hue_tolerance": 16,
+  "saturation_tolerance": 91,
+  "value_tolerance": 60,
+  "stripe_thickness": 5,
+  "start_frame": 0,
+  "end_frame": 7289
+}

@@ -10,7 +10,8 @@ from synthesia_video_to_midi.keyboard.keyboard_layout import KeyboardLayout
 from synthesia_video_to_midi.models.calibration import Calibration
 from synthesia_video_to_midi.models.detected_note import DetectedNote
 from synthesia_video_to_midi.models.processing_config import ProcessingConfig
-from synthesia_video_to_midi.video.frame_processor import FrameProcessor, NoteStateMachine
+from synthesia_video_to_midi.video.bar_tracker import BarBlobTracker
+from synthesia_video_to_midi.video.frame_processor import FrameProcessor
 from synthesia_video_to_midi.video.video_reader import VideoReader, VideoReaderError
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ class ConversionService:
 
         assert calibration.keyboard_x_start is not None
         assert calibration.keyboard_x_end is not None
+        assert calibration.detection_y is not None
 
         layout = KeyboardLayout(
             x_start=calibration.keyboard_x_start,
@@ -52,7 +54,7 @@ class ConversionService:
             lowest_midi_note=calibration.lowest_midi_note,
             key_count=calibration.key_count,
         )
-        processor = FrameProcessor(calibration, layout, config)
+        processor = FrameProcessor(calibration, layout, config, lookback_px=200)
 
         try:
             reader = VideoReader(video_path)
@@ -72,7 +74,12 @@ class ConversionService:
                 raise ConversionError("End frame must be greater than or equal to start frame.")
 
             total = end - start + 1
-            machine = NoteStateMachine(config, info.fps)
+            tracker = BarBlobTracker(
+                layout=layout,
+                config=config,
+                fps=info.fps,
+                strike_y=int(calibration.detection_y),
+            )
             processed = 0
             last_frame = start
 
@@ -88,29 +95,22 @@ class ConversionService:
                     logger.info("Conversion cancelled by user at frame %d", frame_index)
                     raise ConversionCancelled("Conversion cancelled by user.")
 
-                result = processor.process_frame(frame)
-                machine.update(
-                    frame_index,
-                    result.left_active,
-                    result.right_active,
-                    result.left_occupancy,
-                    result.right_occupancy,
-                )
+                left_mask, right_mask, y_offset = processor.get_hand_masks(frame)
+                tracker.update(frame_index, left_mask, right_mask, y_offset)
                 last_frame = frame_index
                 processed += 1
                 if progress_callback and (processed % 5 == 0 or frame_index == end):
-                    # Approximate progress within selected range
                     done = min(total, frame_index - start + 1)
                     progress_callback(done, total, f"Frame {frame_index}/{end}")
 
-            notes = machine.finalize(last_frame)
+            notes = tracker.finalize(last_frame)
             if progress_callback:
                 progress_callback(total, total, "Analysis complete.")
 
             if not notes:
                 logger.warning("No notes detected in selected range.")
             else:
-                logger.info("Detected %d notes", len(notes))
+                logger.info("Detected %d notes (blob tracker)", len(notes))
             return notes
         finally:
             reader.release()

@@ -22,10 +22,10 @@ class Calibration:
     key_count: int = 61
     left_hand_hsv: tuple[int, int, int] | None = None
     right_hand_hsv: tuple[int, int, int] | None = None
-    hue_tolerance: int = 10
-    saturation_tolerance: int = 60
-    value_tolerance: int = 60
-    stripe_thickness: int = 5
+    hue_tolerance: int = 12
+    saturation_tolerance: int = 70
+    value_tolerance: int = 80
+    stripe_thickness: int = 3
     start_frame: int = 0
     end_frame: int | None = None
 
@@ -57,8 +57,8 @@ class Calibration:
             errors.append("Key count must be at least 1.")
         if not (0 <= self.lowest_midi_note <= 127):
             errors.append("Lowest MIDI note must be between 0 and 127.")
-        if self.stripe_thickness < 3 or self.stripe_thickness > 7:
-            errors.append("Stripe thickness should be between 3 and 7 pixels.")
+        if self.stripe_thickness < 2 or self.stripe_thickness > 7:
+            errors.append("Stripe thickness should be between 2 and 7 pixels.")
         if (
             self.left_hand_hsv is not None
             and self.right_hand_hsv is not None
@@ -94,7 +94,7 @@ class Calibration:
             hue_tolerance=int(data.get("hue_tolerance", 10)),
             saturation_tolerance=int(data.get("saturation_tolerance", 60)),
             value_tolerance=int(data.get("value_tolerance", 60)),
-            stripe_thickness=int(data.get("stripe_thickness", 5)),
+            stripe_thickness=int(data.get("stripe_thickness", 3)),
             start_frame=int(data.get("start_frame", 0)),
             end_frame=data.get("end_frame"),
         )

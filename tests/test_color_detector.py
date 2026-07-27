@@ -47,3 +47,37 @@ def test_build_hsv_mask_wraparound():
     img[:, :] = (178, 200, 200)
     mask = build_hsv_mask(img, (2, 200, 200), hue_tol=8, sat_tol=40, val_tol=40)
     assert np.all(mask == 255)
+
+
+def test_build_hsv_mask_rejects_pale_key_glow_even_with_high_sat_tol():
+    """Pale blue key highlights must not match a neon bar colour."""
+    img = np.zeros((4, 8, 3), dtype=np.uint8)
+    # Pale bluish glow (low saturation) like an illuminated key
+    img[:, :] = (100, 40, 180)  # H≈100, S low, V high-ish
+    neon_target = (100, 200, 200)
+    mask = build_hsv_mask(img, neon_target, hue_tol=15, sat_tol=120, val_tol=80)
+    assert np.all(mask == 0)
+
+
+def test_build_hsv_mask_accepts_moderate_sat_left_hand_blue():
+    """Left-hand Synthesia blues are often only moderately saturated (~100–120)."""
+    img = np.zeros((4, 8, 3), dtype=np.uint8)
+    img[:, :] = (105, 95, 200)
+    target = (105, 109, 208)
+    mask = build_hsv_mask(img, target, hue_tol=12, sat_tol=70, val_tol=80)
+    assert np.all(mask == 255)
+
+
+def test_build_hsv_mask_rejects_white_bloom():
+    img = np.zeros((4, 8, 3), dtype=np.uint8)
+    img[:, :] = (105, 20, 250)  # washed-out flash
+    target = (105, 109, 208)
+    mask = build_hsv_mask(img, target, hue_tol=18, sat_tol=120, val_tol=85)
+    assert np.all(mask == 0)
+
+
+def test_build_hsv_mask_accepts_neon_bar():
+    img = np.zeros((4, 8, 3), dtype=np.uint8)
+    img[:, :] = (100, 200, 200)
+    mask = build_hsv_mask(img, (100, 200, 200), hue_tol=12, sat_tol=70, val_tol=80)
+    assert np.all(mask == 255)
